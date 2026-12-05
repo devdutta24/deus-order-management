@@ -1,5 +1,6 @@
 # Deus Order Management
 
+I built Deus to help staff track customer orders, record partial deliveries and payments, and see what still needs to be delivered or paid.
 Deus is a progressive web app for staff who track customer orders, deliveries, and payments. Staff can record an order, mark it ready, log a partial delivery or payment, and see what is still due. Admins can manage staff access and review order activity.
 
 The app uses React, TypeScript, Vite, Firebase Authentication, and Cloud Firestore.
