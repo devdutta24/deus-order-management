@@ -1,0 +1,45 @@
+{
+  "name": "deus-order-management",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode sandbox",
+    "build": "tsc -b && vite build --mode sandbox",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "emulators": "firebase emulators:start --project deus-local-sandbox --only auth,firestore,hosting",
+    "rules:test": "firebase emulators:exec --only firestore \"vitest run src/**/*.rules.test.ts\"",
+    "build:production": "vite build --mode production",
+    "deploy:production": "firebase deploy --project production --config firebase.production.json --only hosting,firestore:rules",
+    "create:first-admin": "node scripts/create-first-admin.mjs",
+    "dev:sandbox": "vite --mode sandbox",
+    "build:sandbox": "tsc -b && vite build --mode sandbox"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "firebase": "^11.0.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "zod": "^3.23.8",
+    "zustand": "^5.0.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.0.1",
+    "@testing-library/user-event": "^14.5.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "firebase-tools": "^13.15.0",
+    "jsdom": "^25.0.1",
+    "vitest": "^2.1.4"
+  },
+  "overrides": {
+    "universal-analytics": "0.5.3"
+  }
+}

@@ -1,0 +1,171 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function approvedUser() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().data.active == true;
+    }
+
+    function isAdmin() {
+      return approvedUser() && userDoc().data.role == 'Admin';
+    }
+
+    function isSandboxUser() {
+      return signedIn()
+        && request.auth.token.email in ['admin@deus.local', 'staff@deus.local'];
+    }
+
+    function validRole(role) {
+      return role in ['Admin', 'Regular User'];
+    }
+
+    function validReady(status) {
+      return status in ['PENDING', 'READY'];
+    }
+
+    function validDelivery(status) {
+      return status in ['NOT_DELIVERED', 'PARTIAL', 'DELIVERED'];
+    }
+
+    function validPayment(status) {
+      return status in ['UNPAID', 'PARTIAL', 'PAID'];
+    }
+
+    function validMoneyAndQuantities(data) {
+      return data.orderTotalPaise is int
+        && data.orderTotalPaise > 0
+        && data.totalItems is int
+        && data.totalItems > 0
+        && data.deliveredItems is int
+        && data.deliveredItems >= 0
+        && data.deliveredItems <= data.totalItems
+        && data.paidAmountPaise is int
+        && data.paidAmountPaise >= 0
+        && data.paidAmountPaise <= data.orderTotalPaise;
+    }
+
+    match /users/{uid} {
+      allow read: if isSandboxUser() || (approvedUser() && (request.auth.uid == uid || isAdmin()));
+
+      // Emulator bootstrap path: a signed-in sandbox account may create/update
+      // its own approval document. Only the known sandbox admin email may give
+      // itself Admin. Production setup will replace this with manual first-admin
+      // provisioning before deployment.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.active is bool
+        && validRole(request.resource.data.role)
+        && (
+          request.resource.data.role == 'Regular User'
+          || (request.resource.data.role == 'Admin' && request.auth.token.email == 'admin@deus.local')
+        );
+
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.active is bool
+        && validRole(request.resource.data.role)
+        && (
+          request.resource.data.role == 'Regular User'
+          || (request.resource.data.role == 'Admin' && request.auth.token.email == 'admin@deus.local')
+        );
+
+      allow update: if isAdmin()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.active is bool
+        && validRole(request.resource.data.role);
+      allow delete: if false;
+    }
+
+    function adminOnlyOrderDetailFieldsUnchanged() {
+      return isAdmin()
+        || (
+          request.resource.data.customerName == resource.data.customerName
+          && request.resource.data.phoneNumber == resource.data.phoneNumber
+          && request.resource.data.billBookNumber == resource.data.billBookNumber
+          && request.resource.data.orderNumber == resource.data.orderNumber
+          && request.resource.data.orderTotalPaise == resource.data.orderTotalPaise
+          && request.resource.data.totalItems == resource.data.totalItems
+          && request.resource.data.dueDate == resource.data.dueDate
+          && request.resource.data.notes == resource.data.notes
+          && request.resource.data.searchText == resource.data.searchText
+        );
+    }
+
+    function validDeletedFieldsForUpdate() {
+      return (
+          request.resource.data.deletedAt == resource.data.deletedAt
+          && request.resource.data.deletedBy == resource.data.deletedBy
+        ) || isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read: if approvedUser() || isSandboxUser();
+      allow create: if (approvedUser() || isSandboxUser())
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.deletedAt == null
+        && validReady(request.resource.data.readyStatus)
+        && validDelivery(request.resource.data.deliveryStatus)
+        && validPayment(request.resource.data.paymentStatus)
+        && validMoneyAndQuantities(request.resource.data);
+      allow update: if (approvedUser() || isSandboxUser())
+        && resource.data.deletedAt == null
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validDeletedFieldsForUpdate()
+        && adminOnlyOrderDetailFieldsUnchanged()
+        && validReady(request.resource.data.readyStatus)
+        && validDelivery(request.resource.data.deliveryStatus)
+        && validPayment(request.resource.data.paymentStatus)
+        && validMoneyAndQuantities(request.resource.data);
+      allow delete: if isSandboxUser();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if approvedUser() || isSandboxUser();
+      allow create: if (approvedUser() || isSandboxUser())
+        && request.resource.data.collectedBy == request.auth.uid
+        && request.resource.data.amountPaise is int
+        && request.resource.data.amountPaise > 0
+        && request.resource.data.mode in ['Cash', 'Card', 'UPI'];
+      allow update: if false;
+      allow delete: if isSandboxUser();
+    }
+
+    match /auditLogs/{auditId} {
+      allow read: if approvedUser() || isSandboxUser();
+      allow create: if (approvedUser() || isSandboxUser())
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action in [
+          'CREATE_ORDER',
+          'MARK_ORDER_READY',
+          'DELIVERY_RECORDED',
+          'MARK_ORDER_DELIVERED',
+          'PAYMENT_RECEIVED',
+          'EDIT_ORDER_DETAILS',
+          'SOFT_DELETE_ORDER',
+          'SANDBOX_RESET'
+        ];
+      allow update: if false;
+      allow delete: if isSandboxUser();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

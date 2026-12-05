@@ -1,0 +1,18 @@
+{
+  "name": "Deus",
+  "short_name": "Deus",
+  "description": "Order management for Deus staff",
+  "theme_color": "#172554",
+  "background_color": "#eff6ff",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
